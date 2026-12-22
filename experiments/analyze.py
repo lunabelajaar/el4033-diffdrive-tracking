@@ -34,14 +34,14 @@ METRICS = {
 }
 
 # Each controller keeps the same colour in every figure.
-CONTROLLER_ORDER = ["lyapunov", "nmpc", "nn", "drl", "oracle", "dummy"]
+CONTROLLER_ORDER = ["lyapunov", "nmpc", "nn", "drl", "oracle", "open_loop"]
 CONTROLLER_COLORS = {
     "lyapunov": "#257de0", "nmpc": "#f47230", "nn": "#00b894",
-    "drl": "#ee7fac", "oracle": "#f2a600", "dummy": "#b3b3b3",
+    "drl": "#ee7fac", "oracle": "#f2a600", "open_loop": "#b3b3b3",
 }
 CONTROLLER_LABELS = {
     "lyapunov": "Lyapunov", "nmpc": "NMPC", "nn": "NN (BC)",
-    "drl": "DRL", "oracle": "Oracle", "dummy": "Feed-forward",
+    "drl": "DRL", "oracle": "Oracle", "open_loop": "Open loop",
 }
 EXTRA_COLORS = ["#008a17", "#7e5bd6", "#c0392b"]
 

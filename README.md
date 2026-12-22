@@ -47,7 +47,7 @@ Run from the repository root:
 
 ```bash
 # 1. run all controllers on all trajectories x scenarios x seeds
-python -m experiments.run_experiments --controllers lyapunov nmpc nn
+python -m experiments.run_experiments --controllers open_loop lyapunov nmpc nn
 
 # 2. build the tables and figures
 python -m experiments.analyze
@@ -57,7 +57,7 @@ Useful options of `run_experiments`:
 
 | Option | Meaning |
 |---|---|
-| `--controllers dummy` | test the pipeline with the feed-forward dummy controller |
+| `--controllers open_loop` | test the pipeline with the open-loop baseline only |
 | `--trajectories circle` | run a subset of trajectories |
 | `--scenarios S0 S2` | run a subset of slip scenarios |
 | `--seeds 0 1 2` | run a subset of seeds |

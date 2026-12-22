@@ -1,8 +1,8 @@
-"""Dummy controller for testing the experiment pipeline.
+"""Open-loop baseline.
 
-Pure feed-forward: it sends the reference velocities and ignores the tracking error.
-It is NOT one of the compared methods; it shows how much slip alone pushes the
-robot off the path when there is no feedback.
+Sends the reference velocities (v_r, omega_r) directly and ignores the tracking error.
+It is not one of the compared methods; it shows how far slip alone pushes the robot
+off the path when there is no feedback. Also used to test the experiment pipeline.
 
 Every controller module in this folder must provide:
     make_controller(robot_params, ts) -> object with
@@ -11,7 +11,7 @@ Every controller module in this folder must provide:
 """
 
 
-class FeedForward:
+class OpenLoop:
     def __call__(self, state, ref, t):
         return [ref[3], ref[4]]
 
@@ -20,4 +20,4 @@ class FeedForward:
 
 
 def make_controller(robot_params, ts):
-    return FeedForward()
+    return OpenLoop()

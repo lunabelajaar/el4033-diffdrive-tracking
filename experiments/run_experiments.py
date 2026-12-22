@@ -1,9 +1,9 @@
 """Run every controller on every trajectory x slip scenario x seed and save the results.
 
 Usage (from the repository root):
-    python -m experiments.run_experiments --controllers dummy
-    python -m experiments.run_experiments --controllers lyapunov nmpc nn
-    python -m experiments.run_experiments --controllers dummy --scenarios S0 S2 --seeds 0 1 --stub
+    python -m experiments.run_experiments --controllers open_loop
+    python -m experiments.run_experiments --controllers open_loop lyapunov nmpc nn
+    python -m experiments.run_experiments --controllers open_loop --scenarios S0 S2 --seeds 0 1 --stub
 
 Outputs:
     results/raw/runs.csv                  one row of metrics per run
@@ -109,7 +109,7 @@ def metrics(ts_df, completed):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--controllers", nargs="+", required=True,
-                    help="module names in controllers/, e.g. dummy lyapunov nmpc nn")
+                    help="module names in controllers/, e.g. open_loop lyapunov nmpc nn")
     ap.add_argument("--trajectories", nargs="+", default=list(config.TRAJECTORIES))
     ap.add_argument("--scenarios", nargs="+", default=list(config.SCENARIOS))
     ap.add_argument("--seeds", nargs="+", type=int, default=config.SEEDS)
