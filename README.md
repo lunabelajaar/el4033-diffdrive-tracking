@@ -104,8 +104,8 @@ the trained model is stored (large files are linked here, not committed)._
 
 | Name | NIM | Responsibility |
 |---|---|---|
-| | | Modelling & simulator |
-| | | Lyapunov controller |
-| | | NMPC |
-| | | NN controller |
-| Nabila Luna Pramudita Rashad | 13223059 | Experiments & evaluation, repository documentation |
+| Abidah Izdihar Dzakkiyah | 13223058 | Modelling & simulator |
+| Faris Riza Maulana | 13223079 | Lyapunov controller |
+| Muhammad Ihsan | 13223020 | NMPC |
+| Kyla Asha Mulani | 13223038 | NN controller |
+| Nabila Luna Pramudita Rashad | 13223059 | Experiments & evaluation|
