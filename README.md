@@ -181,9 +181,25 @@ t, t+0.5 s and t+1.0 s) and `Y_*` (v_c, ω_c) for `train` (seeds 1000-1007), `va
 
 ### 5.4 NN controller (behaviour cloning of the NMPC)
 
-_To be written by the NN owner: how to generate the dataset from the NMPC (with seeds
-different from the evaluation seeds 0-9), the network architecture, how to train it, and
-where the trained model is stored (large files are linked here, not committed)._
+Class `NNController` in `controllers/nn.py`. An MLP (9 → 64 → 64 → 64 → 2, tanh, 9,090 parameters)
+maps the features of `make_dataset.py` to (v_c, ω_c). Inference needs only NumPy; weights and
+normalisation statistics are in `controllers/nn_model.npz`. It never receives the slip ratios.
+
+| Item | Value |
+|---|---|
+| Data | `data/nmpc_demos.npz`: 38,200 train / 9,550 validation / 9,550 test samples (seeds 1000-1007 / 1008-1009 / 1010-1011) |
+| Normalisation | mean and std of the training set, inputs and outputs |
+| Loss, optimiser | MSE, Adam (lr 3e-3, cosine decay), batch 256, 200 epochs, best validation epoch |
+| Architecture choice | (32,32), (64,64), (64,64,64), 3 seeds each, lowest mean validation loss |
+
+```bash
+# training: open MLP_Behavior_Cloning.ipynb (Colab or Jupyter) and run all cells; needs torch
+python evaluate_nn.py    # closed loop, large offset and noise tests -> results/nn_*.csv
+python -m experiments.run_experiments --controllers nn --append
+```
+
+The NN has no hard wheel-speed constraint: far outside the training offsets (±0.2 m) it can
+command more than ω_max.
 
 ## 6. Team
 
