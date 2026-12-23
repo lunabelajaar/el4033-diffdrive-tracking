@@ -16,6 +16,7 @@ from sim.trajectories import Circle
 
 CTRL = {"Lyapunov": (Kanayama, "#257de0", "-"), "NMPC": (NMPC, "#f47230", "--"),
         "NMPC offset-free": (NMPCOffsetFree, "#7e5bd6", "-")}
+PLOTTED = ("NMPC", "NMPC offset-free")     # yang digambar; Lyapunov hanya dihitung untuk CSV
 rows = []
 half_rmse = lambda l: 100 * float(np.sqrt((l["ex"]**2 + l["ey"]**2)[len(l["t"]) // 2:].mean()))
 err = lambda l: 100 * np.hypot(l["ex"], l["ey"])
@@ -57,8 +58,9 @@ def noise():
         y = [np.mean([half_rmse(S.simulate(Noisy(C(), mm / 1000, s), Circle(), "S2", s)) for s in range(5)])
              for mm in levels]
         rows.extend(["noise_rmse_cm", f"{mm} mm", n, v] for mm, v in zip(levels, y))
-        ax.plot(levels, y, color=col, ls=ls, marker="o", ms=4, label=n)
-    ax.set(xlabel="Position noise std. dev. (mm)", ylabel="Position RMSE, lap 2 (cm)", ylim=(0, 7.4))
+        if n in PLOTTED:
+            ax.plot(levels, y, color=col, ls=ls, marker="o", ms=4, label=n)
+    ax.set(xlabel="Position noise std. dev. (mm)", ylabel="Position RMSE, lap 2 (cm)", ylim=(0, 3))
     ax.legend(frameon=False, ncol=3, loc="upper center", fontsize=6.5); ax.grid(color="#e3e3e3"); ax.spines[["top", "right"]].set_visible(False)
     fig.savefig("results/nmpc_noise.png", dpi=250, bbox_inches="tight"); plt.close(fig)
 
@@ -91,12 +93,14 @@ def figure_error():
     titles = {"S1": "S1: equal slip", "S2": "S2: unequal slip", "S3": "S3: slippery patch", "S4": "S4: random slip"}
     fig, ax = plt.subplots(2, 2, figsize=(5.6, 3.9), sharex=True, sharey=True, layout="constrained")
     for a, (s, ttl) in zip(ax.flat, titles.items()):
-        for n, (C, col, ls) in CTRL.items():
+        for n in PLOTTED:
+            C, col, ls = CTRL[n]
             l = S.simulate(C(), Circle(), s, 0)
             a.plot(l["t"], err(l), color=col, ls=ls, lw=1.3, label=n)
         a.set_title(ttl, fontsize=9); a.grid(color="#e3e3e3"); a.spines[["top", "right"]].set_visible(False)
     for a in ax[1]: a.set_xlabel("Time (s)")
     for a in ax[:, 0]: a.set_ylabel("Position error (cm)")
+    ax[0, 0].set_ylim(0, 5)                     # transien awal (sampai 10 cm) dipotong
     fig.legend(*ax[0, 0].get_legend_handles_labels(), loc="outside upper center", ncol=3, frameon=False)
     fig.savefig("results/nmpc_error_circle.png", dpi=250); plt.close(fig)
 
