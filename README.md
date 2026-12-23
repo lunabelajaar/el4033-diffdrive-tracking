@@ -31,6 +31,7 @@ tune_kanayama.py  gain tuning of the Lyapunov controller
 tune_nmpc.py      weight and horizon tuning of the NMPC
 run_nmpc.py       extra NMPC tests (residual error, noise, large offset)
 make_dataset.py   NMPC demonstrations for the NN -> data/
+report/           LaTeX source of the NMPC section
 run_lyapunov.py   stand-alone evaluation of the Lyapunov controller vs open loop
 results/          written by the scripts: raw/ (CSV), tables/, figures/, and the
                   Lyapunov scripts' outputs (metrics.csv, tuning_kanayama.csv, *.png)
