@@ -102,7 +102,7 @@ Useful options of `run_experiments`:
 | `results/raw/timeseries/*.csv` | full time series of seed 0 |
 | `results/tables/summary.csv`, `summary.md` | mean ± std per controller × trajectory × scenario |
 | `results/tables/table_*.tex` | LaTeX tables for the report (best mean in bold) |
-| `results/figures/*.pdf`, `*.png` | metric bar charts (log scale when open loop is included), computation time, paths, error over time (closed-loop controllers) |
+| `results/figures/*.pdf`, `*.png` | metric bar charts (log scale when open loop is included), computation time, paths, error over time (closed-loop controllers); `paths_grid` (report: S2 and S4 on both trajectories, closed-loop controllers, zoomed with insets) and `paths_grid_with_open_loop` (video) |
 
 ## 5. Controllers
 

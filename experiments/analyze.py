@@ -8,6 +8,8 @@ Outputs:
     results/tables/summary.md         the same, readable (mean ± std)
     results/tables/table_<metric>.tex LaTeX table (IEEEtran) of one metric, mean ± std
     results/figures/*.pdf / *.png     PDF for the report, PNG for the video
+                                      (paths_grid: 2 x 2 paths for the report, closed-loop only, zoomed;
+                                       paths_grid_with_open_loop: same with open loop, for the video)
 """
 import glob
 import os
@@ -234,6 +236,89 @@ def fig_paths_and_errors(ts):
             save(fig, f"error_{traj}_{scen}")
 
 
+def fig_paths_grid(ts, scenarios=("S2", "S4"), with_open_loop=False):
+    """2 x 2 grid: rows = trajectories, columns = scenarios, seed 0, every controller.
+
+    Without open loop (report version) each panel is zoomed on the reference and has an
+    inset around the point where the closed-loop controllers deviate most, so differences
+    of a few cm stay visible. With open loop (video version) the axes cover its whole drift.
+    """
+    if not ts:
+        return
+    seed = f"seed{config.TIMESERIES_SEEDS[0]}"
+    trajs = sorted({k[1] for k in ts})
+    ctrls = ordered({k[0] for k in ts})
+    if not with_open_loop:
+        ctrls = [c for c in ctrls if c != "open_loop"] or ctrls
+    others = [c for c in ctrls if c not in CONTROLLER_COLORS]
+    fig, axes = plt.subplots(len(trajs), len(scenarios), figsize=(COL_W, 1.55 * len(trajs) + 0.35),
+                             squeeze=False, layout="constrained")
+    for i, traj in enumerate(trajs):
+        for j, scen in enumerate(scenarios):
+            ax = axes[i][j]
+            runs = [(c, ts[(c, traj, scen, seed)]) for c in ctrls if (c, traj, scen, seed) in ts]
+            if not runs:
+                ax.set_visible(False)
+                continue
+            ref = runs[0][1]
+            ax.plot(ref.xr, ref.yr, color="#262626", lw=0.8, ls="--", label="Reference", zorder=5)
+            for c, df in runs:
+                ax.plot(df.x, df.y, color=color(c, others), lw=1.1, label=label(c))
+            ax.set_aspect("equal", adjustable="datalim" if with_open_loop else "box")
+            ax.set_title(f"{traj}, {scen} ({config.SCENARIO_DESC.get(scen, scen)})", fontsize=7)
+            ax.tick_params(labelsize=6)
+            if i == len(trajs) - 1:
+                ax.set_xlabel("x [m]", fontsize=7)
+            if j == 0:
+                ax.set_ylabel("y [m]", fontsize=7)
+            if with_open_loop:
+                continue
+            # zoom on the reference; extra height on flat paths leaves room for the inset
+            xr0, xr1, yr0, yr1 = ref.xr.min(), ref.xr.max(), ref.yr.min(), ref.yr.max()
+            mx = 0.25
+            my = max(0.25, 0.5 * ((xr1 - xr0) - (yr1 - yr0)))
+            ax.set_xlim(xr0 - mx, xr1 + mx)
+            ax.set_ylim(yr0 - my, yr1 + my)
+            # inset around the largest closed-loop deviation in the second lap
+            half = len(ref) // 2
+            err = np.max([np.hypot(df.ex, df.ey).to_numpy()[half:] for _, df in runs], axis=0)
+            k = half + int(np.argmax(err))
+            w = max(0.06, 2.5 * float(err.max()))
+            cx, cy = float(ref.xr.iloc[k]), float(ref.yr.iloc[k])
+            # put the inset where it covers the fewest path points
+            (x0, x1), (y0, y1) = ax.get_xlim(), ax.get_ylim()
+            px = np.concatenate([ref.xr.to_numpy()] + [df.x.to_numpy() for _, df in runs])
+            py = np.concatenate([ref.yr.to_numpy()] + [df.y.to_numpy() for _, df in runs])
+            size = 0.36
+            cands = [(0.62, 0.62), (0.02, 0.62), (0.62, 0.02), (0.02, 0.02), (0.32, 0.32), (0.32, 0.62), (0.32, 0.02)]
+
+            def covered(pos):
+                lx, ly = x0 + pos[0] * (x1 - x0), y0 + pos[1] * (y1 - y0)
+                hx, hy = lx + size * (x1 - x0), ly + size * (y1 - y0)
+                return np.count_nonzero((px > lx) & (px < hx) & (py > ly) & (py < hy))
+
+            pos = min(cands, key=covered)
+            ins = ax.inset_axes([pos[0], pos[1], size, size])
+            ins.plot(ref.xr, ref.yr, color="#262626", lw=0.8, ls="--", zorder=5)
+            for c, df in runs:
+                ins.plot(df.x, df.y, color=color(c, others), lw=1.1)
+            ins.set_xlim(cx - w, cx + w)
+            ins.set_ylim(cy - w, cy + w)
+            ins.set_aspect("equal")
+            ins.set_xticks([])
+            ins.set_yticks([])
+            ins.grid(False)
+            for sp in ins.spines.values():
+                sp.set_visible(True)
+                sp.set_color("#9c9c9c")
+                sp.set_linewidth(0.6)
+            ins.text(0.04, 0.04, f"{200 * w:.0f} cm", transform=ins.transAxes, fontsize=5, color="#555555")
+            ax.indicate_inset([cx - w, cy - w, 2 * w, 2 * w], edgecolor="#9c9c9c", lw=0.6)
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside upper center", ncol=len(labels), frameon=False, fontsize=6.5)
+    save(fig, "paths_grid_with_open_loop" if with_open_loop else "paths_grid")
+
+
 def main():
     os.makedirs(TABLE_DIR, exist_ok=True)
     os.makedirs(FIG_DIR, exist_ok=True)
@@ -244,7 +329,10 @@ def main():
     for m in ("E_p", "E_th", "E_max", "J_u", "sat_pct"):
         fig_metric_bars(agg, m)
     fig_compute_time(agg)
-    fig_paths_and_errors(load_timeseries())
+    ts = load_timeseries()
+    fig_paths_and_errors(ts)
+    fig_paths_grid(ts)
+    fig_paths_grid(ts, with_open_loop=True)
     print(f"tables -> {TABLE_DIR}\nfigures -> {FIG_DIR}")
 
 
