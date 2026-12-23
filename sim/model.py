@@ -25,9 +25,8 @@ def wheels_to_body(wR, wL, iR=0.0, iL=0.0):
 
 
 def step(pose, v, w, dt):
-    """Satu langkah model unicycle dengan RK4 (v dan w konstan selama dt)."""
+    """Satu langkah model unicycle: solusi eksak untuk v dan w konstan selama dt."""
     x, y, th = pose
-    a, m, e = th, th + w * dt / 2, th + w * dt
-    x += v * dt / 6 * (cos(a) + 4 * cos(m) + cos(e))
-    y += v * dt / 6 * (sin(a) + 4 * sin(m) + sin(e))
-    return x, y, wrap(e)
+    h = w * dt / 2                                  # setengah sudut belok
+    d = v * dt * (sin(h) / h if abs(h) > 1e-9 else 1.0)   # panjang tali busur
+    return x + d * cos(th + h), y + d * sin(th + h), wrap(th + 2 * h)
