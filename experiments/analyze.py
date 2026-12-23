@@ -173,7 +173,10 @@ def fig_metric_bars(agg, metric):
         ax.grid(axis="x", visible=False)
     axes[0][0].set_ylabel(f"{name} [{unit}]")
     if len(ctrls) > 1:
-        axes[0][0].legend(frameon=False, ncol=min(len(ctrls), 4), loc="upper left")
+        # legend above the panels, so it never covers a bar and lists every controller
+        handles, labels = axes[0][0].get_legend_handles_labels()
+        fig.legend(handles, labels, frameon=False, ncol=len(labels), loc="lower center",
+                   bbox_to_anchor=(0.5, 1.0))
     save(fig, f"bars_{metric}")
 
 
