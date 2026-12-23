@@ -1,7 +1,7 @@
 """Uji khusus NMPC di luar eksperimen utama:
 1. sisa error pada lingkaran dengan slip konstan: rumus vs simulasi
 2. noise pose (S2, lingkaran)      3. offset awal besar (batas roda aktif)
-Keluaran: results/nmpc_analysis.csv dan results/nmpc_*.png/.pdf
+Keluaran: results/nmpc_analysis.csv dan results/nmpc_*.png
 """
 import csv
 import numpy as np
@@ -60,12 +60,10 @@ def noise():
         ax.plot(levels, y, color=col, ls=ls, marker="o", ms=4, label=n)
     ax.set(xlabel="Position noise std. dev. (mm)", ylabel="Position RMSE, lap 2 (cm)", ylim=(0, 7.4))
     ax.legend(frameon=False, ncol=3, loc="upper center", fontsize=6.5); ax.grid(color="#e3e3e3"); ax.spines[["top", "right"]].set_visible(False)
-    [fig.savefig(f"results/nmpc_noise.{x}", dpi=250, bbox_inches="tight") for x in ("png", "pdf")]; plt.close(fig)
+    fig.savefig("results/nmpc_noise.png", dpi=250, bbox_inches="tight"); plt.close(fig)
 
 
 def large_offset():
-    class Shift(Circle):
-        """Referensi sama, tetapi pose awal digeser sejauh d."""
     for d in (0.5, 1.0):
         for n, (C, _, _) in CTRL.items():
             settle, over, hit = [], [], []
@@ -90,16 +88,17 @@ def large_offset():
 
 
 def figure_error():
-    fig, ax = plt.subplots(1, 4, figsize=(7.2, 2.0), sharex=True, sharey=True, layout="constrained")
-    for a, (s, ttl) in zip(ax.flat, {"S1": "S1: equal slip", "S2": "S2: unequal slip", "S3": "S3: slippery patch", "S4": "S4: random slip"}.items()):
+    titles = {"S1": "S1: equal slip", "S2": "S2: unequal slip", "S3": "S3: slippery patch", "S4": "S4: random slip"}
+    fig, ax = plt.subplots(2, 2, figsize=(5.6, 3.9), sharex=True, sharey=True, layout="constrained")
+    for a, (s, ttl) in zip(ax.flat, titles.items()):
         for n, (C, col, ls) in CTRL.items():
             l = S.simulate(C(), Circle(), s, 0)
             a.plot(l["t"], err(l), color=col, ls=ls, lw=1.3, label=n)
         a.set_title(ttl, fontsize=9); a.grid(color="#e3e3e3"); a.spines[["top", "right"]].set_visible(False)
-    for a in ax: a.set_xlabel("Time (s)")
-    ax[0].set_ylabel("Position error (cm)")
-    fig.legend(*ax[0].get_legend_handles_labels(), loc="outside upper center", ncol=3, frameon=False)
-    [fig.savefig(f"results/nmpc_error_circle.{x}", dpi=250) for x in ("png", "pdf")]; plt.close(fig)
+    for a in ax[1]: a.set_xlabel("Time (s)")
+    for a in ax[:, 0]: a.set_ylabel("Position error (cm)")
+    fig.legend(*ax[0, 0].get_legend_handles_labels(), loc="outside upper center", ncol=3, frameon=False)
+    fig.savefig("results/nmpc_error_circle.png", dpi=250); plt.close(fig)
 
 
 if __name__ == "__main__":

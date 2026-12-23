@@ -19,14 +19,6 @@ from sim.params import B as B_TRACK, R_WHEEL, TS, W_MAX
 
 W_LIM = W_MAX - 1e-4        # sedikit di bawah batas, menampung toleransi solver
 
-QP_OPTIONS = {
-    "qrqp": {"print_iter": False, "print_header": False, "print_info": False},
-    "qpoases": {"printLevel": "none", "sparse": True},
-    "osqp": {"osqp": {"verbose": False, "eps_abs": 1e-7, "eps_rel": 1e-7}},
-    "hpipm": {},
-    "daqp": {},
-}
-
 
 def slip_matrix(i_r, i_l):
     """G(i): commanded [v, omega] -> actual [v, omega]."""
@@ -47,7 +39,7 @@ class NMPC:
     name = "NMPC"
 
     def __init__(self, N=10, Tp=0.1, q=(30.0, 30.0, 0.3), r=(1.0, 0.1),
-                 estimate_slip=False, L=0.10, solver="osqp"):
+                 estimate_slip=False, L=0.10, solver="osqp"):   # "ipopt": pembanding untuk cek solusi
         self.N, self.Tp = N, Tp
         self.Q, self.R = np.diag(q).astype(float), np.diag(r).astype(float)
         self.estimate_slip, self.L = estimate_slip, L
@@ -104,9 +96,10 @@ class NMPC:
             H = ca.Function("H", [z, p, lam_f, lam_g], [lam_f * (Jr.T @ Jr)],
                             ["x", "p", "lam_f", "lam_g"], ["hess_gamma_x_x"])
             opts = {"print_time": False, "print_header": False, "print_iteration": False,
-                    "print_status": False, "qpsol": solver, "hess_lag": H,
+                    "print_status": False, "qpsol": "osqp", "hess_lag": H,
                     "tol_du": 1e-4, "tol_pr": 1e-6, "max_iter": 20, "error_on_fail": False,
-                    "qpsol_options": dict(QP_OPTIONS[solver], error_on_fail=False)}
+                    "qpsol_options": {"error_on_fail": False, "osqp": {
+                        "verbose": False, "eps_abs": 1e-7, "eps_rel": 1e-7}}}
             self.S = ca.nlpsol("S", "sqpmethod", nlp, opts)
 
     def reset(self):
