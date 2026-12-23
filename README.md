@@ -25,15 +25,23 @@ pip install -r requirements.txt
 sim/              shared simulator: params.py (all robot/simulation parameters), model.py
                   (kinematics + wheel slip), trajectories.py, slip.py (scenarios S0-S4),
                   simulator.py (simulate, tracking_error), metrics.py
-controllers/      one class per controller, all with the same interface (below)
+                  simulasi_wheel_slip.m + data_*.csv: MATLAB version of the model, used to
+                  verify the Python simulator (same offsets and S4 slip sequence)
+controllers/      one class per controller, all with the same interface (below):
+                  kanayama.py (open loop, Lyapunov), nmpc.py, nn.py + nn_model.npz (NN weights)
 experiments/      config.py (controllers, seeds, output paths), run_experiments.py, analyze.py
 tune_kanayama.py  gain tuning of the Lyapunov controller
+run_lyapunov.py   stand-alone evaluation of the Lyapunov controller vs open loop
 tune_nmpc.py      weight and horizon tuning of the NMPC
 run_nmpc.py       extra NMPC tests (residual error, noise, large offset)
-make_dataset.py   NMPC demonstrations for the NN -> data/
-run_lyapunov.py   stand-alone evaluation of the Lyapunov controller vs open loop
-results/          written by the scripts: raw/ (CSV), tables/, figures/, and the
-                  Lyapunov scripts' outputs (metrics.csv, tuning_kanayama.csv, *.png)
+make_dataset.py   NMPC demonstrations for the NN -> data/nmpc_demos.npz
+MLP_Behavior_Cloning.ipynb  training of the NN controller (Colab/Jupyter, needs torch)
+evaluate_nn.py    extra NN tests (closed loop, large offset, noise)
+tests/test_sim.py checks of the simulator and the Lyapunov controller
+docs/pemodelan.md modelling notes (kinematics, slip model, metrics)
+results/          raw/ (CSV), tables/, figures/ from the experiment pipeline, plus the
+                  outputs of the per-controller scripts (metrics.csv, tuning_*.csv,
+                  nmpc_*, nn_*)
 ```
 
 ## 3. Shared interface
@@ -65,6 +73,10 @@ python -m experiments.run_experiments --controllers open_loop lyapunov nmpc nn
 # 2. build the tables and figures
 python -m experiments.analyze
 ```
+
+The main comparison uses the four controllers above. `nmpc_of` (offset-free NMPC) is registered
+in `experiments/config.py` but is an extra analysis of the NMPC section, so it is left out of
+this run. Run the simulator checks with `python -m tests.test_sim`.
 
 Useful options of `run_experiments`:
 
@@ -106,6 +118,23 @@ Useful options of `run_experiments`:
 | `results/tables/summary.csv`, `summary.md` | mean ± std per controller × trajectory × scenario |
 | `results/tables/table_*.tex` | LaTeX tables for the report (best mean in bold) |
 | `results/figures/*.pdf`, `*.png` | metric bar charts (log scale when open loop is included), computation time, paths, error over time (closed-loop controllers); `paths_grid` (report: S2 and S4 on both trajectories, closed-loop controllers, zoomed with insets) and `paths_grid_with_open_loop` (video) |
+
+### Main results
+
+Final run: 4 controllers × 2 trajectories × 5 scenarios × 10 seeds = 400 runs. Computation
+times were measured on one laptop (AMD Ryzen 7 6800U, 16 GB RAM, Windows 11, Python 3.11.5).
+
+| Controller | Position RMSE over all 10 conditions (cm) | Position RMSE in S2, unequal slip (cm) | Mean computation time per step |
+|---|---|---|---|
+| Open loop | 14.1 – 497.9 | 480.6 | 0.97 µs |
+| Lyapunov | 0.72 – 5.58 | 5.30 | 1.6 µs |
+| NMPC | 0.57 – 2.34 | 2.20 | 564 µs |
+| NN (behaviour cloning) | 0.57 – 2.33 | 2.20 | 31 µs |
+
+S2 values are the mean of the circle and the figure-8. No controller saturates the wheels
+(η_sat = 0%). NMPC reduces the position RMSE of the Lyapunov controller by 22% to 59%, and the
+NN matches NMPC to within 0.3% while being about 18 times faster. Full tables:
+`results/tables/summary.md`.
 
 ## 5. Controllers
 
