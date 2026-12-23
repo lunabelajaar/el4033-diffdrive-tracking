@@ -74,6 +74,15 @@ def label(c):
     return CONTROLLER_LABELS.get(c, c)
 
 
+# The NN imitates the NMPC, so their lines can coincide: draw the NN dashed on top so
+# the NMPC line underneath stays visible.
+CONTROLLER_DASHES = {"nn": (0, (3, 2))}
+
+
+def style(c, others):
+    return dict(color=color(c, others), ls=CONTROLLER_DASHES.get(c, "-"))
+
+
 def save(fig, name):
     for ext in ("pdf", "png"):
         fig.savefig(os.path.join(FIG_DIR, f"{name}.{ext}"), bbox_inches="tight")
@@ -211,7 +220,7 @@ def fig_paths_and_errors(ts):
             fig, ax = plt.subplots(figsize=(COL_W, 2.6))
             ax.plot(ref.xr, ref.yr, color="#262626", lw=0.9, ls="--", label="Reference", zorder=5)
             for c, df in runs:
-                ax.plot(df.x, df.y, color=color(c, others), label=label(c))
+                ax.plot(df.x, df.y, **style(c, others), label=label(c))
             ax.set_aspect("equal", adjustable="datalim")
             ax.set_xlabel("x [m]")
             ax.set_ylabel("y [m]")
@@ -229,7 +238,7 @@ def fig_paths_and_errors(ts):
                 ax.axvspan(ref.t[slipping].min(), ref.t[slipping].max(), color="#f2f2f2",
                            lw=0, zorder=0, label="Slip active")
             for c, df in err_runs:
-                ax.plot(df.t, 100 * np.hypot(df.ex, df.ey), color=color(c, others), label=label(c))
+                ax.plot(df.t, 100 * np.hypot(df.ex, df.ey), **style(c, others), label=label(c))
             ax.set_xlabel("Time [s]")
             ax.set_ylabel("Position error [cm]")
             ax.set_title(f"{traj}, {scen} ({config.SCENARIO_DESC.get(scen, scen)})")
@@ -264,7 +273,7 @@ def fig_paths_grid(ts, scenarios=("S2", "S4"), with_open_loop=False):
             ref = runs[0][1]
             ax.plot(ref.xr, ref.yr, color="#262626", lw=0.8, ls="--", label="Reference", zorder=5)
             for c, df in runs:
-                ax.plot(df.x, df.y, color=color(c, others), lw=1.1, label=label(c))
+                ax.plot(df.x, df.y, **style(c, others), lw=1.1, label=label(c))
             ax.set_aspect("equal", adjustable="datalim" if with_open_loop else "box")
             ax.set_title(f"{traj}, {scen} ({config.SCENARIO_DESC.get(scen, scen)})", fontsize=7)
             ax.tick_params(labelsize=6)
@@ -302,7 +311,7 @@ def fig_paths_grid(ts, scenarios=("S2", "S4"), with_open_loop=False):
             ins = ax.inset_axes([pos[0], pos[1], size, size])
             ins.plot(ref.xr, ref.yr, color="#262626", lw=0.8, ls="--", zorder=5)
             for c, df in runs:
-                ins.plot(df.x, df.y, color=color(c, others), lw=1.1)
+                ins.plot(df.x, df.y, **style(c, others), lw=1.1)
             ins.set_xlim(cx - w, cx + w)
             ins.set_ylim(cy - w, cy + w)
             ins.set_aspect("equal")
@@ -313,7 +322,8 @@ def fig_paths_grid(ts, scenarios=("S2", "S4"), with_open_loop=False):
                 sp.set_visible(True)
                 sp.set_color("#9c9c9c")
                 sp.set_linewidth(0.6)
-            ins.text(0.04, 0.04, f"{200 * w:.0f} cm", transform=ins.transAxes, fontsize=5, color="#555555")
+            ins.text(0.04, 0.04, f"{200 * w:.0f} cm", transform=ins.transAxes, fontsize=5, color="#555555",
+                     zorder=10, bbox=dict(facecolor="white", edgecolor="none", pad=0.8, alpha=0.9))
             ax.indicate_inset([cx - w, cy - w, 2 * w, 2 * w], edgecolor="#9c9c9c", lw=0.6)
     handles, labels = axes[0][0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside upper center", ncol=len(labels), frameon=False, fontsize=6.5)
