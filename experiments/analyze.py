@@ -20,17 +20,18 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from experiments import config  # noqa: E402
+from sim.params import TS  # noqa: E402
 
 TABLE_DIR = os.path.join(config.RESULTS_DIR, "tables")
 FIG_DIR = os.path.join(config.RESULTS_DIR, "figures")
 
 METRICS = {
     "E_p": ("Position RMSE", "m"),
-    "E_theta": ("Heading RMSE", "rad"),
+    "E_th": ("Heading RMSE", "rad"),
     "E_max": ("Max position error", "m"),
     "J_u": ("Control effort", "(rad/s)$^2$"),
-    "eta_sat": ("Saturated steps", "%"),
-    "t_c_mean_ms": ("Computation time per step", "ms"),
+    "sat_pct": ("Saturated steps", "%"),
+    "t_c_ms": ("Computation time per step", "ms"),
 }
 
 # Each controller keeps the same colour in every figure.
@@ -98,7 +99,7 @@ def make_tables(runs):
                     f.write(f"| {label(c)} | {r.scenario} | " + " | ".join(cells) + " |\n")
             f.write("\n")
 
-    for m in ("E_p", "E_theta", "E_max", "t_c_mean_ms"):
+    for m in ("E_p", "E_th", "E_max", "t_c_ms"):
         write_latex(agg, m)
     return agg
 
@@ -153,6 +154,10 @@ def fig_metric_bars(agg, metric):
                    error_kw={"elinewidth": 0.8, "capsize": 1.5, "ecolor": "#555555"})
         ax.set_xticks(np.arange(len(scens)), scens)
         ax.set_title(traj)
+        vals = agg.loc[agg.trajectory == traj, metric + "_mean"]
+        vals = vals[vals > 0]
+        if len(vals) and vals.max() / vals.min() > 50:   # e.g. open loop vs closed loop
+            ax.set_yscale("log")
         ax.grid(axis="x", visible=False)
     axes[0][0].set_ylabel(f"{name} [{unit}]")
     if len(ctrls) > 1:
@@ -163,12 +168,12 @@ def fig_metric_bars(agg, metric):
 def fig_compute_time(agg):
     ctrls = ordered(agg.controller.unique())
     others = [c for c in ctrls if c not in CONTROLLER_COLORS]
-    per_ctrl = agg.groupby("controller")["t_c_mean_ms_mean"].mean()
+    per_ctrl = agg.groupby("controller")["t_c_ms_mean"].mean()
     fig, ax = plt.subplots(figsize=(COL_W, 1.9))
     ax.bar(range(len(ctrls)), [per_ctrl[c] for c in ctrls], 0.55,
            color=[color(c, others) for c in ctrls])
-    ax.axhline(config.TS * 1e3, color="#555555", lw=0.9, ls="--")
-    ax.text(len(ctrls) - 0.5, config.TS * 1e3, f"$T_s$ = {config.TS * 1e3:.0f} ms",
+    ax.axhline(TS * 1e3, color="#555555", lw=0.9, ls="--")
+    ax.text(len(ctrls) - 0.5, TS * 1e3, f"$T_s$ = {TS * 1e3:.0f} ms",
             ha="right", va="bottom", fontsize=7, color="#555555")
     ax.set_xticks(range(len(ctrls)), [label(c) for c in ctrls])
     ax.set_yscale("log")
@@ -201,27 +206,30 @@ def fig_paths_and_errors(ts):
 
             # --- path in the plane
             fig, ax = plt.subplots(figsize=(COL_W, 2.6))
-            ax.plot(ref.x_r, ref.y_r, color="#262626", lw=0.9, ls="--", label="Reference", zorder=5)
+            ax.plot(ref.xr, ref.yr, color="#262626", lw=0.9, ls="--", label="Reference", zorder=5)
             for c, df in runs:
                 ax.plot(df.x, df.y, color=color(c, others), label=label(c))
             ax.set_aspect("equal", adjustable="datalim")
             ax.set_xlabel("x [m]")
             ax.set_ylabel("y [m]")
-            ax.set_title(f"{traj}, {scen} ({config.SCENARIOS[scen]['desc']})")
+            ax.set_title(f"{traj}, {scen} ({config.SCENARIO_DESC.get(scen, scen)})")
             ax.legend(frameon=False, loc="best")
             save(fig, f"path_{traj}_{scen}")
 
-            # --- position error over time
+            # --- position error over time (open loop left out when there are closed-loop
+            #     controllers, otherwise its error hides theirs)
+            closed = [(c, df) for c, df in runs if c != "open_loop"]
+            err_runs = closed if closed else runs
             fig, ax = plt.subplots(figsize=(COL_W, 1.9))
-            slipping = (ref.i_R > 0) | (ref.i_L > 0)
-            if config.SCENARIOS[scen]["kind"] == "patch" and slipping.any():
+            slipping = (ref.iR > 0) | (ref.iL > 0)
+            if scen == "S3" and slipping.any():
                 ax.axvspan(ref.t[slipping].min(), ref.t[slipping].max(), color="#f2f2f2",
                            lw=0, zorder=0, label="Slip active")
-            for c, df in runs:
-                ax.plot(df.t, df.e_pos, color=color(c, others), label=label(c))
+            for c, df in err_runs:
+                ax.plot(df.t, 100 * np.hypot(df.ex, df.ey), color=color(c, others), label=label(c))
             ax.set_xlabel("Time [s]")
-            ax.set_ylabel("Position error [m]")
-            ax.set_title(f"{traj}, {scen} ({config.SCENARIOS[scen]['desc']})")
+            ax.set_ylabel("Position error [cm]")
+            ax.set_title(f"{traj}, {scen} ({config.SCENARIO_DESC.get(scen, scen)})")
             ax.legend(frameon=False, loc="upper right")
             save(fig, f"error_{traj}_{scen}")
 
@@ -233,7 +241,7 @@ def main():
     if (~runs.completed.astype(bool)).any():
         print(f"WARNING: {int((~runs.completed.astype(bool)).sum())} runs diverged (completed = False)")
     agg = make_tables(runs)
-    for m in ("E_p", "E_theta", "E_max", "J_u", "eta_sat"):
+    for m in ("E_p", "E_th", "E_max", "J_u", "sat_pct"):
         fig_metric_bars(agg, m)
     fig_compute_time(agg)
     fig_paths_and_errors(load_timeseries())

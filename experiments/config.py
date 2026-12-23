@@ -1,59 +1,34 @@
-"""Experiment configuration: every number used in the experiments lives here.
+"""Experiment configuration.
 
-Values follow the group's modelling draft ("Draft Pemodelan", Sections 5, 7, 8).
-Change a value here and every script picks it up; do not hard-code numbers elsewhere.
+Robot and simulation parameters (r, b, wheel limit, T_s, duration, initial offsets) live in
+sim/params.py, trajectories in sim/trajectories.py and slip scenarios in sim/slip.py.
+This file only adds what the experiments need on top: which controllers to run, the seeds,
+and where to write the results.
 """
-import math
+from sim.slip import SCENARIOS  # noqa: F401  (re-exported for the scripts)
+from sim.trajectories import TRAJECTORIES  # noqa: F401
 
-# ---------------------------------------------------------------- robot (Section 8)
-ROBOT = {
-    "r": 0.05,          # wheel radius [m]
-    "b": 0.30,          # wheel separation [m]
-    "omega_max": 15.0,  # wheel speed limit [rad/s]
-}
-TS = 0.02               # sampling time [s]
-
-# ------------------------------------------------------- trajectories (Section 5)
-TRAJECTORIES = {
-    "circle": {"type": "circle", "R": 1.0, "Omega": 0.30},
-    "figure8": {"type": "figure8", "A": 1.5, "B": 0.75, "Omega": 0.20},
+# Controllers: name used on the command line -> "module:Class".
+# The class is created with no arguments and must have compute(t, pose, traj) -> (v_c, w_c)
+# and, if it keeps internal state, reset(). See sim/simulator.py.
+CONTROLLERS = {
+    "open_loop": "controllers.kanayama:OpenLoop",
+    "lyapunov": "controllers.kanayama:Kanayama",
+    "nmpc": "controllers.nmpc:NMPC",            # to be added by the NMPC owner
+    "nn": "controllers.nn:NNController",        # to be added by the NN owner
 }
 
-
-def period(traj_name):
-    """Period T of a reference trajectory [s]."""
-    return 2.0 * math.pi / TRAJECTORIES[traj_name]["Omega"]
-
-
-N_LAPS = 2              # simulate 2T per run
-
-
-def duration(traj_name):
-    return N_LAPS * period(traj_name)
-
-
-# ------------------------------------------------------ slip scenarios (Section 7)
-# i_R, i_L = slip ratios of the right/left wheel, 0 <= i < 1.
-SCENARIOS = {
-    "S0": {"desc": "no slip", "kind": "constant", "i_R": 0.0, "i_L": 0.0},
-    "S1": {"desc": "equal slip", "kind": "constant", "i_R": 0.10, "i_L": 0.10},
-    "S2": {"desc": "unequal slip", "kind": "constant", "i_R": 0.20, "i_L": 0.0},
-    # slippery patch: i_R = 0.20 only for T/3 <= t <= 2T/3 (first lap only)
-    "S3": {"desc": "slippery patch", "kind": "patch", "i_R": 0.20, "i_L": 0.0,
-           "t_start_frac": 1 / 3, "t_end_frac": 2 / 3},
-    # random slip per wheel in [0, i_max], re-drawn every hold_time seconds
-    "S4": {"desc": "random slip", "kind": "random", "i_max": 0.30, "hold_time": 1.0},
+SCENARIO_DESC = {
+    "S0": "no slip",
+    "S1": "equal slip",
+    "S2": "unequal slip",
+    "S3": "slippery patch",
+    "S4": "random slip",
 }
 
-# ------------------------------------------------------ initial condition & seeds
-SEEDS = list(range(10))         # every scenario runs with these 10 seeds
-INIT_OFFSET = {
-    "pos": 0.10,                # dx, dy ~ U[-0.10, 0.10] m
-    "theta": 0.17,              # dtheta ~ U[-0.17, 0.17] rad (~10 deg)
-}
+SEEDS = list(range(10))         # evaluation seeds (tuning and training must use others)
+TIMESERIES_SEEDS = [0]          # full time series are saved only for these seeds
 
-# ------------------------------------------------------------------ outputs
 RESULTS_DIR = "results"
 RAW_RUNS_CSV = "results/raw/runs.csv"
 TIMESERIES_DIR = "results/raw/timeseries"
-TIMESERIES_SEEDS = [0]          # full time series are saved only for these seeds
