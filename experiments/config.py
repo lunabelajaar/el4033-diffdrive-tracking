@@ -14,7 +14,8 @@ from sim.trajectories import TRAJECTORIES  # noqa: F401
 CONTROLLERS = {
     "open_loop": "controllers.kanayama:OpenLoop",
     "lyapunov": "controllers.kanayama:Kanayama",
-    "nmpc": "controllers.nmpc:NMPC",            # to be added by the NMPC owner
+    "nmpc": "controllers.nmpc:NMPC",
+    "nmpc_of": "controllers.nmpc:NMPCOffsetFree",  # NMPC + slip estimation
     "nn": "controllers.nn:NNController",        # to be added by the NN owner
 }
 
