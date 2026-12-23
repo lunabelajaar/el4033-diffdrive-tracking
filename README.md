@@ -95,10 +95,52 @@ Useful options of `run_experiments`:
 | `results/tables/table_*.tex` | LaTeX tables for the report (best mean in bold) |
 | `results/figures/*.pdf`, `*.png` | metric bar charts, computation time, paths, error over time |
 
-## 5. Training the NN controller
+## 5. Controllers
 
-_To be written by the learning module owner: how to generate the dataset, train, and where
-the trained model is stored (large files are linked here, not committed)._
+Every controller receives the measured pose and the reference at each step and returns the
+commanded velocities (v_c, ω_c). None of them knows the slip ratios.
+
+### 5.1 Open loop (baseline)
+
+File: `controllers/open_loop.py`. Sends the reference velocities (v_r, ω_r) directly and
+ignores the tracking error. It shows how far slip alone pushes the robot off the path.
+
+### 5.2 Lyapunov controller (Kanayama et al., 1990)
+
+File: `controllers/kanayama.py`. With the tracking error (e_x, e_y, e_θ) expressed in the
+robot frame:
+
+```
+v_c = v_r cos(e_θ) + k_x e_x
+ω_c = ω_r + v_r (k_y e_y + k_θ sin(e_θ))
+```
+
+Gains used in all experiments: **k_x = 2.0, k_y = 16.0, k_θ = 8.0**.
+
+- k_θ = 2√k_y gives critical damping of the linearised error dynamics.
+- k_x and k_y were chosen by a grid search over 25 combinations: the pair with the smallest
+  mean position RMSE that never saturates the wheels.
+- Tuning uses seeds 100-102 (S0, S2, S4 on both trajectories), separate from the
+  evaluation seeds 0-9, so the test conditions are not used to pick the gains.
+
+Reproduce the tuning and the stand-alone evaluation (run from the repository root; both
+scripts need the simulator modules in `sim/`):
+
+```bash
+python tune_kanayama.py   # grid search -> results/tuning_kanayama.csv, prints the chosen gains
+python run_lyapunov.py    # open loop vs Lyapunov -> results/metrics.csv, results/*.png
+```
+
+### 5.3 NMPC
+
+_To be written by the NMPC owner: file, cost function and constraints, horizon, solver,
+and how to run it._
+
+### 5.4 NN controller (behaviour cloning of the NMPC)
+
+_To be written by the NN owner: how to generate the dataset from the NMPC (with seeds
+different from the evaluation seeds 0-9), the network architecture, how to train it, and
+where the trained model is stored (large files are linked here, not committed)._
 
 ## 6. Team
 
@@ -108,4 +150,4 @@ the trained model is stored (large files are linked here, not committed)._
 | Faris Riza Maulana | 13223079 | Lyapunov controller |
 | Muhammad Ihsan | 13223020 | NMPC |
 | Kyla Asha Mulani | 13223038 | NN controller |
-| Nabila Luna Pramudita Rashad | 13223059 | Experiments & evaluation|
+| Nabila Luna Pramudita Rashad | 13223059 | Experiments & evaluation |
