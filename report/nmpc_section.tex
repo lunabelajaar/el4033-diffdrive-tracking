@@ -1,0 +1,209 @@
+% ===== Member 3: classical approach 2 (NMPC). \input this file in main.tex =====
+% ---------------------------------------------------------------- RELATED WORK
+\subsection{State of the Art: Classical Tracking Control}
+\label{sec:sota_classical}
+Lyapunov-based laws such as Kanayama's~\cite{kanayama1990} are cheap and provably
+stable without slip, but they ignore wheel-speed limits. Slip has been treated by
+adaptation: Burghi \emph{et al.}~\cite{burghi2021} estimate the longitudinal slip of
+both wheels from the robot pose and prove asymptotic tracking when the slip is constant.
+
+Model predictive control (MPC) instead optimises over a prediction horizon and
+handles input limits explicitly. Tang \emph{et al.}~\cite{tang2024} formulate the
+tracking error on $SE(2)$, which turns the problem into a convex quadratic program (QP)
+and solves about 1.5 times faster than an IPOPT-based NMPC; their model assumes no slip.
+Paz \emph{et al.}~\cite{paz2025} run a CasADi-based multiple-shooting NMPC on a
+heavy skid-steered platform with position errors of 5--6~cm RMS, also neglecting
+longitudinal slip. To recover accuracy under disturbances,
+Sun \emph{et al.}~\cite{sun2017} combine MPC with disturbance observers, and
+Aro \emph{et al.}~\cite{aro2024} add an active-disturbance-rejection compensator to an
+NMPC, reporting 79.5\% lower base tracking error than non-robust controllers.
+These methods share the idea behind offset-free MPC~\cite{pannocchia2015}: a
+disturbance is estimated and fed to the prediction model. We therefore study two
+variants, a \emph{nominal} NMPC that assumes no slip and an \emph{offset-free} NMPC
+that estimates it. The numbers above come from different robots and are not
+directly comparable with ours.
+
+% ---------------------------------------------------------------------- METHOD
+\subsection{Nonlinear Model Predictive Control}
+\label{sec:nmpc}
+\subsubsection{Optimal control problem}
+At every sampling instant the controller measures the pose $\mathbf{x}(t)$ and solves
+\begin{align}
+\min_{\mathbf{x}_{0:N},\,\mathbf{u}_{0:N-1}}\;
+ & \tfrac12\sum_{k=0}^{N-1}\!\left(\|\mathbf{e}_k\|_Q^2
+   +\|G(\hat{\imath})\mathbf{u}_k-\mathbf{u}_{r,k}\|_R^2\right)
+   +\tfrac12\|\mathbf{e}_N\|_P^2 \label{eq:ocp}\\
+\text{s.t.}\;\;
+ & \mathbf{x}_0=\mathbf{x}(t),\quad
+   \mathbf{x}_{k+1}=F\big(\mathbf{x}_k,G(\hat{\imath})\mathbf{u}_k\big), \nonumber\\
+ & \Big|\tfrac{1}{r}\big(v_{c,k}\pm\tfrac{b}{2}\omega_{c,k}\big)\Big|\le\omega_{\max}, \nonumber
+\end{align}
+where $\mathbf{u}=[v_c,\omega_c]^\top$, $\mathbf{u}_r=[v_r,\omega_r]^\top$, $F$ is the
+unicycle model discretised by the midpoint rule with step $T_p$, and $\mathbf{e}_k$ is
+the robot pose minus the reference pose, expressed in the reference frame. Only $\mathbf{u}_0$ is applied for one
+sampling period $T_s$; the problem is then solved again. The matrix
+\begin{equation}
+G(i)=\begin{bmatrix}1-s & -bd/2\\ -2d/b & 1-s\end{bmatrix}
+\end{equation}
+maps commanded to actual velocities under slip. The \emph{nominal} NMPC uses
+$\hat{\imath}=0$, i.e. $G=I$.
+
+\subsubsection{Offset-free variant}
+Between two samples the simulated robot moves on an arc, so the effective wheel speeds
+$\bar\omega_j$ follow from two consecutive poses. With the known applied wheel speed
+$\omega_j$, the slip ratio is estimated by
+\begin{equation}
+\hat{\imath}_j^{+}=\hat{\imath}_j+L\Big(1-\frac{\bar\omega_j}{\omega_j}-\hat{\imath}_j\Big),
+\quad j\in\{R,L\},\label{eq:obs}
+\end{equation}
+with $L=0.1$. The true slip is never given to the controller.
+
+\subsubsection{Numerical solution}
+Problem~\eqref{eq:ocp} is written in CasADi~\cite{andersson2019} with multiple shooting
+and solved by sequential quadratic programming (SQP) with a Gauss--Newton Hessian; each
+QP is solved by OSQP~\cite{stellato2020}. The previous solution is the warm start.
+On four transient test cases, the control input differed from an IPOPT solution by less
+than $10^{-4}$.
+
+\subsubsection{Tuning}
+$Q=\mathrm{diag}(q_p,q_p,q_\theta)$ was chosen by a grid search over 12 combinations with
+fixed $R$, on the tuning seeds and scenarios of the Lyapunov controller (seeds 100--102; S0,
+S2, S4). Three of these 18 runs touch the wheel limit for every candidate because of their
+large initial offset. We therefore selected the smallest position error among the candidates
+that touch the limit only in those three runs (Table~\ref{tab:nmpc_par}). Larger $q_p$
+lowered the error further (0.94~cm instead of 1.63~cm for $q_p=300$) but touched the limit
+in 12 runs.
+
+\begin{table}[t]
+\centering\caption{NMPC parameters}\label{tab:nmpc_par}
+\renewcommand{\arraystretch}{1.15}\begin{tabular}{lll}\hline
+Parameter & Symbol & Value\\\hline
+Control / prediction step & $T_s$ / $T_p$ & 0.02 s / 0.1 s\\
+Horizon & $N$ & 10 (1.0 s)\\
+State weight & $Q$ & diag(30, 30, 0.3)\\
+Input weight & $R$ & diag(1, 0.1)\\
+Terminal weight & $P$ & Riccati solution of \eqref{eq:dare}\\
+Observer gain & $L$ & 0.1\\\hline
+\end{tabular}
+\end{table}
+
+% -------------------------------------------------------------------- ANALYSIS
+\subsection{Analysis of the NMPC}
+\label{sec:nmpc_analysis}
+\subsubsection{Feasibility and optimality}
+The only inequalities act on the inputs, and $\mathbf{u}=0$ always satisfies them, so
+\eqref{eq:ocp} is feasible for every pose. The unicycle makes the problem non-convex;
+a converged SQP iterate satisfies the KKT conditions and is therefore a candidate
+\emph{local} optimum, not a guaranteed global one. The Gauss--Newton Hessian
+$J^\top J\succeq0$ keeps every QP convex.
+
+\subsubsection{Relation to LQR}
+Let $\mathbf{e}^+=A\mathbf{e}+B\,\delta\mathbf{u}$ be the error model linearised on the
+circle and discretised with $T_p$, and let $P$ solve
+\begin{equation}
+P=Q+A^\top PA-A^\top PB(R+B^\top PB)^{-1}B^\top PA.\label{eq:dare}
+\end{equation}
+Since $P$ is the infinite-horizon cost-to-go, dynamic programming gives the same first
+input for every $N$. Close to the circle and with inactive constraints, the NMPC is thus
+the LQR law $G(\hat\imath)\mathbf{u}=\mathbf{u}_r-K\mathbf{e}$,
+$K=(R+B^\top PB)^{-1}B^\top PA$. This explains why the mean tuning error changed only
+from 1.60 to 1.62~cm between $N=3$ and $N=30$. Prediction matters mainly when the wheel
+limits are active. Without slip, the closed loop sampled at $T_s$ has spectral radius
+$0.967<1$, so it is locally exponentially stable with a time constant of 0.59~s. We
+impose no terminal constraint, so the standard stability proof~\cite{mayne2000} does not
+cover the constrained nonlinear case.
+
+\subsubsection{Residual error under constant slip}
+With the nominal law, the plant receives $G(\mathbf{u}_r-K\mathbf{e})$. Setting
+$\mathbf{e}^+=\mathbf{e}$, with $A_s,B_s$ discretised at $T_s$, gives
+\begin{equation}
+\mathbf{e}_{ss}=(I-A_s+B_sGK)^{-1}B_s(G-I)\mathbf{u}_r.\label{eq:ess}
+\end{equation}
+The error is nonzero whenever $G\ne I$: feedback alone cannot remove it. For constant
+slip and noise-free poses, \eqref{eq:obs} gives
+$\hat\imath_k-i=(1-L)^k(\hat\imath_0-i)$, a time constant of 0.19~s. Then
+$G(\hat\imath)\to G$, the term $(G-I)\mathbf{u}_r$ is cancelled, and
+$\mathbf{e}_{ss}\to0$. Table~\ref{tab:ess} confirms both predictions.
+
+\begin{table}[t]
+\centering\caption{Steady position error on the circle (cm)}\label{tab:ess}
+\renewcommand{\arraystretch}{1.15}\begin{tabular}{lccc}\hline
+ & \multicolumn{2}{c}{Nominal NMPC} & Offset-free\\
+Scenario & Eq.~\eqref{eq:ess} & Simulation & Simulation\\\hline
+S1, equal slip 10\% & 0.82 & 0.82 & $<0.001$\\
+S2, right wheel 20\% & 2.25 & 2.24 & $<0.001$\\\hline
+\end{tabular}
+\end{table}
+
+\subsubsection{Computational complexity}
+The QP has $5N+3=53$ variables, $3(N+1)=33$ equalities and $2N=20$ inequalities. With the
+variables ordered by stage, the KKT matrix is banded, so one factorisation costs
+$O(N(n_x+n_u)^3)$, linear in $N$, compared with $O(N^3n_u^3)$ for a dense condensed QP.
+The Lyapunov law needs a constant, much smaller number of operations.
+
+% --------------------------------------------------------------------- RESULTS
+\subsection{NMPC Results}
+\label{sec:nmpc_results}
+\begin{table}[t]
+\centering\caption{Position RMSE $E_p$ (cm), mean $\pm$ standard deviation, 10 seeds}
+\label{tab:nmpc_ep}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}\begin{tabular}{llccc}\hline
+Path & Slip & Lyapunov & NMPC & Offset-free\\\hline
+Circle & S0 & 0.88 $\pm$ 0.42 & 0.65 $\pm$ 0.30 & 0.65 $\pm$ 0.30\\
+Circle & S1 & 1.90 $\pm$ 0.20 & 1.07 $\pm$ 0.18 & 0.65 $\pm$ 0.29\\
+Circle & S2 & 5.58 $\pm$ 0.11 & 2.34 $\pm$ 0.09 & 0.66 $\pm$ 0.29\\
+Circle & S3 & 2.26 $\pm$ 0.17 & 1.12 $\pm$ 0.17 & 0.65 $\pm$ 0.29\\
+Circle & S4 & 3.52 $\pm$ 0.29 & 1.86 $\pm$ 0.17 & 0.70 $\pm$ 0.27\\
+Fig.-8 & S0 & 0.72 $\pm$ 0.35 & 0.57 $\pm$ 0.26 & 0.57 $\pm$ 0.26\\
+Fig.-8 & S1 & 1.82 $\pm$ 0.13 & 1.03 $\pm$ 0.14 & 0.57 $\pm$ 0.26\\
+Fig.-8 & S2 & 5.02 $\pm$ 0.08 & 2.07 $\pm$ 0.09 & 0.59 $\pm$ 0.27\\
+Fig.-8 & S3 & 2.11 $\pm$ 0.12 & 1.03 $\pm$ 0.14 & 0.57 $\pm$ 0.26\\
+Fig.-8 & S4 & 3.51 $\pm$ 0.28 & 1.87 $\pm$ 0.14 & 0.65 $\pm$ 0.24\\\hline
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering\includegraphics[width=\textwidth]{nmpc_error_circle.pdf}
+\caption{Position error on the circle (seed 0). The nominal NMPC keeps a residual error
+under slip; the offset-free NMPC removes it.}\label{fig:nmpc_err}
+\end{figure*}
+
+Table~\ref{tab:nmpc_ep} and Fig.~\ref{fig:nmpc_err} compare the classical controllers on
+evaluation seeds 0--9. The nominal NMPC lowers $E_p$ by 21--26\% without slip and by
+43--59\% with slip relative to the Lyapunov law, but the residual error predicted
+by~\eqref{eq:ess} remains. The offset-free NMPC keeps $E_p$ at 0.57--0.70~cm in all
+scenarios, close to its S0 value; what is left is mainly the initial transient. The mean
+control effort is almost equal (89.8, 89.6 and 89.4~(rad/s)$^2$ for Lyapunov, nominal and
+offset-free NMPC), so the improvement does not come from faster wheels. The NMPC needs about
+0.4~ms per step on the development computer, far below $T_s=20$~ms. The largest observed
+value was 29.6~ms, so a real robot would need a solver time limit.
+
+\subsubsection{Wheel limits}
+To activate the constraints, the robot was started 1.0~m from the reference (circle, S0, five
+directions). The Lyapunov law commanded wheel speeds of up to 47.6~rad/s, which were clipped
+to 15~rad/s. The NMPC commands stayed within the limit, and the error fell below 2~cm in
+2.3~s instead of 4.4~s.
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.9\columnwidth]{nmpc_noise.pdf}
+\caption{Effect of pose noise under S2 on the circle (second lap, mean of five seeds;
+heading noise is $2\sigma$ rad with $\sigma$ in metres).}\label{fig:nmpc_noise}
+\end{figure}
+
+\subsubsection{Sensitivity to noise}
+Fig.~\ref{fig:nmpc_noise} adds pose noise. The offset-free NMPC loses part of its
+advantage, from below 0.001~cm to 1.27~cm at $\sigma=10$~mm, because \eqref{eq:obs}
+differentiates the pose over one 20~ms step. The nominal NMPC (2.24 to 2.28~cm) and the
+Lyapunov law (5.60 to 5.61~cm) barely change. The offset-free variant is still the most
+accurate, but a real robot would need a smaller $L$ or a Kalman filter.
+
+\subsubsection{Discussion}
+Two effects explain the gain over the Lyapunov law. The first is a higher feedback gain:
+on the circle the NMPC has a longitudinal gain of 4.2 (Lyapunov: 2) and a lateral gain of
+14.2 (Lyapunov: $v_rk_y=4.8$). This part comes from tuning, not from prediction, and a
+Lyapunov law with higher gains could recover some of it. The second is structural: slip
+estimation removes the cause of the residual error, and the constraints are respected by
+design. The price is computation. The study is limited to a kinematic simulation with
+longitudinal slip, and the observer assumes the same slip model as the simulator, so its
+accuracy on a real robot is expected to be lower.

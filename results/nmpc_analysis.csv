@@ -1,0 +1,40 @@
+uji,kondisi,kontroler,nilai
+sisa_error_cm,S1,NMPC rumus,0.822818754137407
+sisa_error_cm,S1,NMPC,0.8230804497564329
+sisa_error_cm,S1,NMPC offset-free,0.00039342853521503324
+sisa_error_cm,S2,NMPC rumus,2.249537306950207
+sisa_error_cm,S2,NMPC,2.243535772171819
+sisa_error_cm,S2,NMPC offset-free,0.0003934285350604756
+noise_rmse_cm,0 mm,Lyapunov,5.600842057683101
+noise_rmse_cm,1 mm,Lyapunov,5.601640747899136
+noise_rmse_cm,2 mm,Lyapunov,5.602506438646333
+noise_rmse_cm,5 mm,Lyapunov,5.605505461709624
+noise_rmse_cm,10 mm,Lyapunov,5.6118438879569705
+noise_rmse_cm,0 mm,NMPC,2.243535772171782
+noise_rmse_cm,1 mm,NMPC,2.244619863942719
+noise_rmse_cm,2 mm,NMPC,2.2461483815521435
+noise_rmse_cm,5 mm,NMPC,2.2545346313593915
+noise_rmse_cm,10 mm,NMPC,2.280628325615273
+noise_rmse_cm,0 mm,NMPC offset-free,0.0003934285350812898
+noise_rmse_cm,1 mm,NMPC offset-free,0.27528155454762515
+noise_rmse_cm,2 mm,NMPC offset-free,0.6829394153552575
+noise_rmse_cm,5 mm,NMPC offset-free,1.086911034800446
+noise_rmse_cm,10 mm,NMPC offset-free,1.266637461832629
+offset_waktu_ke_2cm_s,0.5 m,Lyapunov,3.3200000000000003
+offset_langkah_melebihi_batas_pct,0.5 m,Lyapunov,2.229299363057325
+offset_perintah_roda_maks,0.5 m,Lyapunov,26.353370660967126
+offset_waktu_ke_2cm_s,0.5 m,NMPC,1.58
+offset_langkah_melebihi_batas_pct,0.5 m,NMPC,0.0
+offset_perintah_roda_maks,0.5 m,NMPC,14.99990003326548
+offset_waktu_ke_2cm_s,0.5 m,NMPC offset-free,1.58
+offset_langkah_melebihi_batas_pct,0.5 m,NMPC offset-free,0.0
+offset_perintah_roda_maks,0.5 m,NMPC offset-free,14.999900033265478
+offset_waktu_ke_2cm_s,1.0 m,Lyapunov,4.4159999999999995
+offset_langkah_melebihi_batas_pct,1.0 m,Lyapunov,11.273885350318473
+offset_perintah_roda_maks,1.0 m,Lyapunov,47.606741321934244
+offset_waktu_ke_2cm_s,1.0 m,NMPC,2.2600000000000002
+offset_langkah_melebihi_batas_pct,1.0 m,NMPC,0.0
+offset_perintah_roda_maks,1.0 m,NMPC,14.999900070480372
+offset_waktu_ke_2cm_s,1.0 m,NMPC offset-free,2.2600000000000002
+offset_langkah_melebihi_batas_pct,1.0 m,NMPC offset-free,0.0
+offset_perintah_roda_maks,1.0 m,NMPC offset-free,14.999900070480367
