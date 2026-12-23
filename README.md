@@ -28,6 +28,10 @@ sim/              shared simulator: params.py (all robot/simulation parameters),
 controllers/      one class per controller, all with the same interface (below)
 experiments/      config.py (controllers, seeds, output paths), run_experiments.py, analyze.py
 tune_kanayama.py  gain tuning of the Lyapunov controller
+tune_nmpc.py      weight and horizon tuning of the NMPC
+run_nmpc.py       extra NMPC tests (residual error, noise, large offset)
+make_dataset.py   NMPC demonstrations for the NN -> data/
+report/           LaTeX source of the NMPC section
 run_lyapunov.py   stand-alone evaluation of the Lyapunov controller vs open loop
 results/          written by the scripts: raw/ (CSV), tables/, figures/, and the
                   Lyapunov scripts' outputs (metrics.csv, tuning_kanayama.csv, *.png)
@@ -142,8 +146,39 @@ python run_lyapunov.py    # open loop vs Lyapunov -> results/metrics.csv, result
 
 ### 5.3 NMPC
 
-_To be written by the NMPC owner: file, cost function and constraints, horizon, solver,
-and how to run it._
+Classes `NMPC` and `NMPCOffsetFree` in `controllers/nmpc.py` (CasADi, multiple shooting).
+At every step the controller predicts 1 s ahead, minimises the cost below, applies the first
+input and repeats.
+
+```
+min  1/2 Σ_{k=0}^{N-1} ( |e_k|²_Q + |G(î) u_k − u_r,k|²_R ) + 1/2 |e_N|²_P
+s.t. x_{k+1} = F(x_k, G(î) u_k),   x_0 = measured pose,   |ω_R,k|, |ω_L,k| ≤ ω_max
+```
+
+| Item | Value |
+|---|---|
+| Horizon | N = 10 steps of 0.1 s; re-solved every T_s = 0.02 s |
+| Weights | Q = diag(30, 30, 0.3), R = diag(1, 0.1), P = Riccati solution on the circle |
+| Solver | SQP with Gauss-Newton Hessian, QPs solved by OSQP, warm start |
+
+- `nmpc` is the nominal controller: it assumes no slip (î = 0).
+- `nmpc_of` is an offset-free variant: it estimates the slip ratios from two consecutive
+  measured poses and the applied wheel speeds (first-order filter, L = 0.1). The simulator
+  never gives it the true slip.
+- Tuning uses seeds 100-102 and scenarios S0, S2, S4. Three of the 18 tuning runs touch the
+  wheel limit for every candidate, so the rule is: smallest E_p among the weights that touch
+  the limit only in those three runs.
+
+```bash
+python tune_nmpc.py       # about 5 min -> results/tuning_nmpc.csv
+python -m experiments.run_experiments --controllers nmpc nmpc_of --append   # about 6 min
+python run_nmpc.py        # residual error, noise and large-offset tests -> results/nmpc_*
+python make_dataset.py    # demonstrations for the NN -> data/nmpc_demos.npz
+```
+
+`data/nmpc_demos.npz` holds `X_*` (9 inputs: e_x, e_y, e_θ in the robot frame, then v_r, ω_r at
+t, t+0.5 s and t+1.0 s) and `Y_*` (v_c, ω_c) for `train` (seeds 1000-1007), `val` (1008-1009) and
+`test` (1010-1011). `features()` in `make_dataset.py` builds the same input at run time.
 
 ### 5.4 NN controller (behaviour cloning of the NMPC)
 
