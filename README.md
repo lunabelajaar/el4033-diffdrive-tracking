@@ -5,7 +5,7 @@ trajectory while its wheels slip by an amount the controller does not know. We c
 two classical controllers (Lyapunov-based, NMPC) with a deep-learning controller
 (an MLP trained by behaviour cloning of the NMPC) on the same slip scenarios.
 
-Report: _link to PDF_ · Video: _link to YouTube_
+Report: (https://drive.google.com/file/d/1-29MO-f7EHaqnw4M2_KDTPxEgLud_e9_/view?usp=sharing) · Video: (https://youtu.be/x2eykyMwVhI)
 
 ## 1. Environment setup
 
