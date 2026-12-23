@@ -1,0 +1,22 @@
+\begin{table}[t]
+\centering
+\caption{Heading RMSE [rad], mean $\pm$ std over seeds}
+\label{tab:e_th}
+\begin{tabular}{llcccc}
+\hline
+Traj. & Scen. & Lyapunov & NMPC & NN (BC) & Open loop \\
+\hline
+circle & S0 & \textbf{0.0183 $\pm$ 0.0061} & 0.0246 $\pm$ 0.01 & 0.0246 $\pm$ 0.01 & 0.091 $\pm$ 0.059 \\
+circle & S1 & \textbf{0.0232 $\pm$ 0.0038} & 0.0254 $\pm$ 0.0089 & 0.0254 $\pm$ 0.0089 & 0.682 $\pm$ 0.084 \\
+circle & S2 & 0.0326 $\pm$ 0.0049 & \textbf{0.0246 $\pm$ 0.007} & 0.0247 $\pm$ 0.0071 & 1.83 $\pm$ 0.024 \\
+circle & S3 & 0.0307 $\pm$ 0.0036 & \textbf{0.0281 $\pm$ 0.0086} & 0.0281 $\pm$ 0.0087 & 1.32 $\pm$ 0.087 \\
+circle & S4 & 0.0578 $\pm$ 0.0039 & \textbf{0.0448 $\pm$ 0.0049} & 0.0449 $\pm$ 0.0049 & 0.957 $\pm$ 0.43 \\
+\hline
+figure8 & S0 & \textbf{0.0151 $\pm$ 0.0059} & 0.0197 $\pm$ 0.0084 & 0.0197 $\pm$ 0.0084 & 0.0912 $\pm$ 0.059 \\
+figure8 & S1 & 0.0278 $\pm$ 0.0035 & 0.0242 $\pm$ 0.0068 & \textbf{0.0242 $\pm$ 0.0068} & 0.334 $\pm$ 0.079 \\
+figure8 & S2 & 0.035 $\pm$ 0.0018 & \textbf{0.0255 $\pm$ 0.004} & 0.0255 $\pm$ 0.004 & 1.77 $\pm$ 0.0042 \\
+figure8 & S3 & 0.0222 $\pm$ 0.0039 & 0.0214 $\pm$ 0.0076 & \textbf{0.0214 $\pm$ 0.0076} & 1.75 $\pm$ 0.086 \\
+figure8 & S4 & 0.0649 $\pm$ 0.0054 & 0.0467 $\pm$ 0.0035 & \textbf{0.0466 $\pm$ 0.0035} & 0.754 $\pm$ 0.27 \\
+\hline
+\end{tabular}
+\end{table}
